@@ -1,13 +1,17 @@
 # Rappi AI-Powered Dashboard — Disponibilidad de tiendas
 
-Dashboard de analítica operacional + **AI Data Analyst Agent** (Claude con tool calling) sobre los 201 CSV de monitoreo sintético de tiendas visibles.
+Dashboard de analítica operacional + **AI Data Analyst Agent** (LLM con tool calling) sobre los 201 CSV de monitoreo sintético de tiendas visibles.
+
+- **Dashboard:** https://rappi-availability-web.vercel.app
+- **API:** https://rappi-availability-api.vercel.app/api/health
+- **Repositorio:** https://github.com/michaelchavarronope/rappi-hackathon
 
 | Componente | Tecnología | Despliegue |
 |---|---|---|
 | Frontend | React 19 · Vite · TypeScript · Tailwind v4 · Recharts | Vercel |
-| Backend | Python 3.12 · FastAPI · Pydantic · psycopg2 (SQL parametrizado) | Railway |
+| Backend | Python 3.12 · FastAPI · Pydantic · psycopg2 (SQL parametrizado) | Vercel (Python runtime) |
 | Datos | Polars (ETL por archivo) → PostgreSQL | Supabase |
-| IA | Claude (Anthropic SDK) · tool calling · 5 herramientas | Railway (backend) |
+| IA | Gemini 2.5 Flash (API compatible OpenAI) · tool calling · 5 herramientas; Claude opcional; analista local como respaldo | Vercel (backend) |
 
 ## Arquitectura (monolito modular)
 
@@ -83,8 +87,8 @@ Todas las consultas pasan por `queries.py`: SQL parametrizado, transacción `REA
 `/api/chat` elige el motor según las credenciales disponibles; todos usan **las mismas herramientas y validación**:
 
 1. **Claude** (`ANTHROPIC_API_KEY`) — tool calling nativo.
-2. **LLM compatible OpenAI** (`LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL`; por defecto Groq `llama-3.3-70b-versatile`, gratuito) — tool calling.
-3. **Analista semántico local** (sin API key, motor por defecto del despliegue) — interpreta intención y fechas en español ("del 8 al 10 de febrero", "última semana", "A vs B"), elige la herramienta, la ejecuta y redacta la respuesta solo con las cifras devueltas. También es el *fallback* si el LLM falla.
+2. **LLM compatible OpenAI** (`LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL`) — **motor en producción: Gemini 2.5 Flash** vía `generativelanguage.googleapis.com/v1beta/openai`; también sirve Groq u OpenRouter. Reintenta ante 429/5xx.
+3. **Analista semántico local** (sin API key) — interpreta intención y fechas en español ("del 8 al 10 de febrero", "última semana", "A vs B"), elige la herramienta, la ejecuta y redacta la respuesta solo con las cifras devueltas. También es el *fallback* si el LLM falla.
 
 Flujo: pregunta → Claude elige herramienta → FastAPI valida los argumentos (Pydantic) y ejecuta funciones de `queries.py` → los resultados vuelven al modelo → respuesta en markdown con cifras → React la muestra y **sincroniza los filtros** del dashboard con el período consultado.
 
@@ -117,9 +121,17 @@ cd frontend && npm install
 VITE_API_URL=http://localhost:8000 npm run dev
 ```
 
+## Despliegue
+
+- Supabase: proyecto en `us-west-2`, conexión por Session pooler; RLS activado (Data API anónima bloqueada).
+- Backend: proyecto Vercel `rappi-availability-api` (preset FastAPI, `backend/index.py`). Variables: `DATABASE_URL`, `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL`, `CORS_ORIGIN_REGEX`, `DB_POOL_MAX`.
+- Frontend: proyecto Vercel `rappi-availability-web` con `VITE_API_URL`.
+- Se usó Vercel para el backend en lugar de Railway para operar una sola plataforma; `backend/railway.json` queda listo si se prefiere Railway.
+
 ## Limitaciones conocidas
 
 - No hay dimensión de tienda en la fuente, así que no existe filtro ni ranking por tienda individual (el filtro aparece deshabilitado y explicado).
 - El significado exacto del valor (millones de "tiendas visibles") es el de la métrica exportada; no se reescala.
 - Entre ~00:06 y ~06:11 no hay datos: esas horas no se cuentan como disponibles ni como indisponibles.
 - La detección de caídas depende del umbral (10 %); la sensibilidad está documentada arriba.
+- El chat con LLM tarda ~8–30 s (varias llamadas modelo↔herramienta); si Gemini está saturado responde el analista local.

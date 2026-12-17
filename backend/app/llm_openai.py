@@ -44,7 +44,11 @@ def run_openai_agent(messages: list[dict]) -> dict:
             body = {"model": model, "messages": convo, "temperature": 0.1, "max_tokens": 2048}
             if i < MAX_ITERATIONS:
                 body |= {"tools": tools, "tool_choice": "auto"}
-            r = http.post(f"{base}/chat/completions", json=body, timeout=remaining)
+            for attempt in range(3):  # reintento ante saturación (429/5xx)
+                r = http.post(f"{base}/chat/completions", json=body, timeout=max(deadline - time.monotonic(), 5))
+                if r.status_code not in (429, 500, 502, 503, 504) or attempt == 2:
+                    break
+                time.sleep(1.5 * (attempt + 1))
             r.raise_for_status()
             msg = r.json()["choices"][0]["message"]
             tcs = msg.get("tool_calls") or []
