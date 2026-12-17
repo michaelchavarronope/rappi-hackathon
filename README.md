@@ -80,6 +80,12 @@ Todas las consultas pasan por `queries.py`: SQL parametrizado, transacción `REA
 
 ## IA: AI Data Analyst Agent (tool calling)
 
+`/api/chat` elige el motor según las credenciales disponibles; todos usan **las mismas herramientas y validación**:
+
+1. **Claude** (`ANTHROPIC_API_KEY`) — tool calling nativo.
+2. **LLM compatible OpenAI** (`LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL`; por defecto Groq `llama-3.3-70b-versatile`, gratuito) — tool calling.
+3. **Analista semántico local** (sin API key, motor por defecto del despliegue) — interpreta intención y fechas en español ("del 8 al 10 de febrero", "última semana", "A vs B"), elige la herramienta, la ejecuta y redacta la respuesta solo con las cifras devueltas. También es el *fallback* si el LLM falla.
+
 Flujo: pregunta → Claude elige herramienta → FastAPI valida los argumentos (Pydantic) y ejecuta funciones de `queries.py` → los resultados vuelven al modelo → respuesta en markdown con cifras → React la muestra y **sincroniza los filtros** del dashboard con el período consultado.
 
 | Herramienta | Uso |
