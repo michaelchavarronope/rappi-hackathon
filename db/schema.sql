@@ -64,3 +64,10 @@ GROUP BY 1, 2;
 -- CREATE ROLE dashboard_ro LOGIN PASSWORD '...';
 -- GRANT USAGE ON SCHEMA public TO dashboard_ro;
 -- GRANT SELECT ON ALL TABLES IN SCHEMA public TO dashboard_ro;
+
+-- Supabase expone `public` vía Data API (PostgREST). RLS activado sin políticas = sin acceso
+-- para los roles anon/authenticated; el backend usa el rol postgres (bypass RLS) en solo lectura.
+ALTER TABLE import_files            ENABLE ROW LEVEL SECURITY;
+ALTER TABLE availability_samples    ENABLE ROW LEVEL SECURITY;
+ALTER TABLE availability_incidents  ENABLE ROW LEVEL SECURITY;
+ALTER VIEW  v_hourly SET (security_invoker = true);

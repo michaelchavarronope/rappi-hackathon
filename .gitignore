@@ -9,3 +9,4 @@ data/raw/
 etl/output/
 .vercel/
 .claude/
+.mcp.json
