@@ -43,6 +43,12 @@ def _run(fn, *a, **kw):
         raise HTTPException(500, "Error consultando la base de datos")
 
 
+@app.get("/", include_in_schema=False)
+def root():
+    from fastapi.responses import RedirectResponse
+    return RedirectResponse("/docs")
+
+
 @app.get("/api/health")
 def health():
     try:
