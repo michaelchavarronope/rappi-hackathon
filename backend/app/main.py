@@ -104,14 +104,32 @@ class ChatRequest(BaseModel):
     messages: list[ChatMessage] = Field(min_length=1, max_length=30)
 
 
+def _anthropic_enabled() -> bool:
+    k = os.getenv("ANTHROPIC_API_KEY", "").strip()
+    return bool(k) and not k.endswith("...")
+
+
 @app.post("/api/chat")
 def chat(req: ChatRequest):
+    """Motor: Claude si hay ANTHROPIC_API_KEY; LLM compatible OpenAI si hay LLM_API_KEY;
+    si no (o si el LLM falla), el analista semántico local. Todos usan las mismas herramientas."""
+    from . import llm_openai
     from .agent import run_agent
+    from .local_agent import run_local_agent
 
+    msgs = [m.model_dump() for m in req.messages]
     try:
-        return run_agent([m.model_dump() for m in req.messages])
-    except RuntimeError as e:
-        raise HTTPException(503, str(e))
+        if _anthropic_enabled():
+            try:
+                return {**run_agent(msgs), "engine": "claude"}
+            except Exception:
+                log.exception("Claude falló; usando analista local")
+        elif llm_openai.enabled():
+            try:
+                return llm_openai.run_openai_agent(msgs)
+            except Exception:
+                log.exception("LLM falló; usando analista local")
+        return run_local_agent(msgs)
     except ValueError as e:
         raise HTTPException(400, str(e))
     except Exception:

@@ -13,7 +13,7 @@ const SUGGESTED = [
   'Compara la disponibilidad del 1–5 feb vs 6–11 feb',
 ]
 
-interface UiMsg extends ChatMsg { tools?: string[]; error?: boolean }
+interface UiMsg extends ChatMsg { tools?: string[]; error?: boolean; engine?: string }
 
 export default function Chat({ onFilters }: { onFilters: (f: NonNullable<ChatResponse['filters']>) => void }) {
   const [msgs, setMsgs] = useState<UiMsg[]>([])
@@ -33,7 +33,7 @@ export default function Chat({ onFilters }: { onFilters: (f: NonNullable<ChatRes
     try {
       const history = next.filter(m => !m.error).map(({ role, content }) => ({ role, content }))
       const res = await api.chat(history)
-      setMsgs([...next, { role: 'assistant', content: res.answer, tools: res.tool_calls.map(t => t.name) }])
+      setMsgs([...next, { role: 'assistant', content: res.answer, tools: res.tool_calls.map(t => t.name), engine: res.engine }])
       if (res.filters) onFilters(res.filters)
     } catch (e) {
       setMsgs([...next, { role: 'assistant', content: `No pude responder: ${(e as Error).message}`, error: true }])
@@ -48,7 +48,7 @@ export default function Chat({ onFilters }: { onFilters: (f: NonNullable<ChatRes
         <span className="w-7 h-7 rounded-lg bg-brand text-white grid place-items-center text-sm font-bold">AI</span>
         <div>
           <div className="text-sm font-semibold">Analista de disponibilidad</div>
-          <div className="text-[11px] text-muted">Responde con consultas a los datos reales · tool calling</div>
+          <div className="text-[11px] text-muted">Interpreta tu pregunta y consulta la base de datos real</div>
         </div>
         {msgs.length > 0 && (
           <button className="ml-auto text-xs text-muted hover:text-ink" onClick={() => setMsgs([])}>Limpiar</button>
@@ -78,6 +78,7 @@ export default function Chat({ onFilters }: { onFilters: (f: NonNullable<ChatRes
               {m.tools && m.tools.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-1">
                   {m.tools.map((t, j) => <span key={j} className="text-[10px] font-mono bg-canvas text-muted px-1.5 py-0.5 rounded">{t}()</span>)}
+                  {m.engine && <span className="text-[10px] text-muted px-1.5 py-0.5">· {m.engine === 'local' ? 'analista semántico local' : m.engine}</span>}
                 </div>
               )}
             </div>

@@ -32,7 +32,15 @@ def _state_clause(state: State) -> str:
     return "" if state == "all" else "AND state = %(state)s"
 
 
+_bounds_cache: tuple[float, dict] | None = None
+BOUNDS_TTL_S = 300  # los datos son estáticos tras la importación
+
+
 def data_bounds() -> dict:
+    global _bounds_cache
+    import time as _t
+    if _bounds_cache and _t.monotonic() - _bounds_cache[0] < BOUNDS_TTL_S:
+        return _bounds_cache[1]
     r = fetch_one(
         """SELECT MIN(ts) AS min_ts, MAX(ts) AS max_ts, COUNT(*) AS samples,
                   (SELECT COUNT(*) FROM import_files WHERE status = 'ok') AS files_ok,
@@ -41,7 +49,7 @@ def data_bounds() -> dict:
     )
     if not r or r["min_ts"] is None:
         raise LookupError("No hay datos cargados")
-    return {
+    _bounds_cache = (_t.monotonic(), {
         "min_date": r["min_ts"].astimezone(TZ).date(),
         "max_date": r["max_ts"].astimezone(TZ).date(),
         "min_ts": r["min_ts"],
@@ -49,7 +57,8 @@ def data_bounds() -> dict:
         "samples": r["samples"],
         "files_ok": r["files_ok"],
         "files_total": r["files_total"],
-    }
+    })
+    return _bounds_cache[1]
 
 
 def summary(start: date | None = None, end: date | None = None, state: State = "all") -> dict:

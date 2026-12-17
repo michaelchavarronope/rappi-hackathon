@@ -48,6 +48,7 @@ export interface ChatResponse {
   answer: string
   tool_calls: { name: string; input: Record<string, unknown> }[]
   filters: { start_date?: string; end_date?: string; state?: StateFilter } | null
+  engine?: string
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
